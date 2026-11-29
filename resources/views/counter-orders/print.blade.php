@@ -80,35 +80,54 @@
             padding: 16mm
         }
 
+        /* Logo beside the shop name and receipt title in one compact row, to save paper. */
         .brand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
             text-align: center
         }
 
         .brand img {
             display: block;
-            max-width: 86px;
-            max-height: 68px;
-            margin: 0 auto 7px;
+            flex: 0 0 auto;
+            max-width: 72px;
+            max-height: 60px;
             object-fit: contain
+        }
+
+        .brand-text {
+            min-width: 0
         }
 
         .brand h1 {
             margin: 0;
-            font-size: 20px
+            font-size: 19px;
+            line-height: 1.3
         }
 
+        /* Long shop names print a little smaller so they take fewer lines. */
+        .brand h1.is-long {
+            font-size: 16px
+        }
+
+        /* Nastaliq letters reach high above the line, so the title gets a tall line and clear space under the
+           name, however many lines the name wraps to. */
         .brand p {
-            margin: 3px 0;
+            margin: 0;
+            padding-top: 7px;
             color: #68798b;
-            font-size: 11px
+            font-size: 12px;
+            line-height: 2.4
         }
 
         .receipt-head {
             display: flex;
             justify-content: space-between;
             gap: 15px;
-            margin: 17px 0 11px;
-            padding: 10px 0;
+            margin: 10px 0 8px;
+            padding: 6px 0;
             border-top: 2px solid #173b62;
             border-bottom: 1px solid #ccd7e3
         }
@@ -130,21 +149,27 @@
             overflow-wrap: anywhere
         }
 
+        /* Customer on one line, label and name side by side like the totals, so it takes little paper. */
         .customer {
-            margin-bottom: 13px;
-            padding: 10px 12px;
-            border-radius: 9px;
-            background: #f6f9fc
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+            padding: 4px 0 6px;
+            border-bottom: 1px solid #e1e7ee
         }
 
         .customer small {
-            display: block;
+            flex: 0 0 auto;
             color: #718096;
-            font-size: 10px
+            font-size: 13px
         }
 
         .customer strong {
-            font-size: 15px
+            min-width: 0;
+            font-size: 15px;
+            overflow-wrap: anywhere
         }
 
         .items {
@@ -251,14 +276,16 @@
         }
 
         .footer {
-            margin-top: 16px;
+            margin-top: 10px;
             text-align: center;
             color: #526477;
             font-size: 10px
         }
 
+        /* Address, phone and note sit close together; 1.6 still leaves room for an Urdu address. */
         .footer p {
-            margin: 2px 0
+            margin: 0;
+            line-height: 1.6
         }
 
         .qr {
@@ -451,9 +478,11 @@
             @if ($setting?->logo_url)
                 <img src="{{ $setting->logo_url }}" alt="{{ $setting->name }} لوگو">
             @endif
-            <h1>{{ $setting?->name ?: 'BuyNStitch' }}</h1>
-            <p>{{ isset($singleItem) ? ($singleItem->type === 'tailoring' ? 'سلائی رسید' : 'کپڑے کی رسید') : $receiptLabel }}
-            </p>
+            <div class="brand-text">
+                <h1 @class(['is-long' => mb_strlen($setting?->name ?: 'BuyNStitch') > 18])>{{ $setting?->name ?: 'BuyNStitch' }}</h1>
+                <p>{{ isset($singleItem) ? ($singleItem->type === 'tailoring' ? 'سلائی رسید' : 'کپڑے کی رسید') : $receiptLabel }}
+                </p>
+            </div>
         </header>
         <section class="receipt-head">
             <div><small>{{ isset($singleItem) ? 'آئٹم سیریل' : 'آرڈر نمبر' }}</small><strong
