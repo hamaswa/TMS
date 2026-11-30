@@ -71,6 +71,35 @@ class ClothCategoryTest extends TestCase
             ->assertOk()->assertSeeText('عبایا')->assertSeeText('Women › Abayas');
     }
 
+    public function test_one_name_is_enough_and_each_language_falls_back_to_it(): void
+    {
+        $owner = $this->owner();
+
+        $this->actingAs($owner)->post(route('admin.clothcategory.store'), ['name_ur' => '', 'name' => ''])
+            ->assertSessionHasErrors('name_ur');
+
+        // Urdu only: shown in Urdu, and in English mode too.
+        $this->actingAs($owner)->post(route('admin.clothcategory.store'), ['name_ur' => 'دوپٹے'])
+            ->assertSessionHasNoErrors();
+        $dupatta = ClothCategory::where('user_id', $owner->id)->where('name_ur', 'دوپٹے')->firstOrFail();
+        $this->assertSame('دوپٹے', $dupatta->localizedName('ur'));
+        $this->assertSame('دوپٹے', $dupatta->localizedName('en'));
+
+        // English only: shown in English, and in Urdu mode too.
+        $this->actingAs($owner)->post(route('admin.clothcategory.store'), ['name' => 'Shawls'])
+            ->assertSessionHasNoErrors();
+        $shawls = ClothCategory::where('user_id', $owner->id)->where('name', 'Shawls')->firstOrFail();
+        $this->assertNull($shawls->name_ur);
+        $this->assertSame('Shawls', $shawls->localizedName('ur'));
+        $this->assertSame('Shawls', $shawls->localizedName('en'));
+
+        // The edit button doesn't fill the English box with the Urdu name.
+        $this->actingAs($owner)->get(route('admin.clothcategory.index'))->assertOk()
+            ->assertSee('data-name-ur="دوپٹے"', false);
+        $this->assertStringNotContainsString('data-name="دوپٹے"',
+            $this->actingAs($owner)->get(route('admin.clothcategory.index'))->getContent());
+    }
+
     public function test_duplicate_name_under_the_same_parent_is_rejected(): void
     {
         $owner = $this->owner();

@@ -52,6 +52,12 @@
         .cloth-category-form-modal .modal-title { color: #102a52; font-weight: 800; }
         .cloth-category-form-modal label { color: #38516f; font-weight: 700; }
         .cloth-category-form-modal .modal-footer { justify-content: flex-start; gap: 8px; border-top-color: #e8eef5; }
+        .cloth-category-form-modal .category-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+        .cloth-category-form-modal .category-form-grid .is-wide { grid-column: 1 / -1; }
+        .cloth-category-form-modal .category-form-hint { margin: -8px 0 14px; }
+        @media (max-width: 767.98px) {
+            .cloth-category-form-modal .category-form-grid { grid-template-columns: 1fr; }
+        }
 
         @media (max-width: 767.98px) {
             .cloth-category-directory { padding-top: 16px; }
@@ -142,7 +148,7 @@
     </section>
 
     <div class="modal fade cloth-category-form-modal" id="clothCategoryFormModal" tabindex="-1" role="dialog" aria-labelledby="clothCategoryFormModalTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
             <div class="modal-content" dir="rtl">
                 <form id="clothCategoryForm" action="{{ route('admin.clothcategory.store') }}" data-store-action="{{ route('admin.clothcategory.store') }}" method="POST">
                     @csrf
@@ -166,15 +172,20 @@
                             </div>
                         @endif
 
+                        {{-- Landscape: two fields per row on wide screens, one per row on phones. --}}
+                        <div class="category-form-grid">
                         <div class="form-group">
                             <label for="clothCategoryFormNameUr">نام (اردو)</label>
-                            <input type="text" class="form-control" id="clothCategoryFormNameUr" name="name_ur" value="{{ old('name_ur') }}" maxlength="100" placeholder="مثلاً زنانہ یا عبایا" required>
+                            <input type="text" class="form-control" id="clothCategoryFormNameUr" name="name_ur" value="{{ old('name_ur') }}" maxlength="100" placeholder="مثلاً زنانہ یا عبایا">
                         </div>
 
                         <div class="form-group">
                             <label for="clothCategoryFormName">Name (English)</label>
-                            <input type="text" class="form-control" id="clothCategoryFormName" name="name" value="{{ old('name') }}" maxlength="100" dir="ltr" placeholder="e.g. Women or Abayas" required>
+                            <input type="text" class="form-control" id="clothCategoryFormName" name="name" value="{{ old('name') }}" maxlength="100" dir="ltr" placeholder="e.g. Women or Abayas">
                         </div>
+
+                        {{-- One name is enough; the other language falls back to it. --}}
+                        <small class="form-text text-muted is-wide category-form-hint">ایک نام کافی ہے۔ دونوں لکھیں تو اردو میں اردو نام اور انگریزی میں انگریزی نام دکھے گا۔</small>
 
                         <div class="form-group">
                             <label for="clothCategoryFormParent">مین کیٹیگری</label>
@@ -201,6 +212,7 @@
                             <label for="clothCategoryFormSort">ترتیب</label>
                             <input type="number" class="form-control" id="clothCategoryFormSort" name="sort_order" value="{{ old('sort_order', 0) }}" min="0" max="9999" dir="ltr">
                             <small class="form-text text-muted">کم نمبر والی کیٹیگری پہلے دکھائی جائے گی۔</small>
+                        </div>
                         </div>
                     </div>
 

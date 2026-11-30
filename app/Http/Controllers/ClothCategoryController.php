@@ -118,17 +118,25 @@ class ClothCategoryController extends Controller
 
     private function validated(Request $request, int $ownerId, ?ClothCategory $category = null): array
     {
+        // One name is enough: Urdu mode shows the Urdu name, English mode the English one, and each falls back
+        // to the other. Without an English name the Urdu one is stored as the name too, since that is never empty.
         $validated = $request->validate([
-            'name_ur' => ['required', 'string', 'max:100'],
-            'name' => ['required', 'string', 'max:100'],
+            'name_ur' => ['nullable', 'required_without:name', 'string', 'max:100'],
+            'name' => ['nullable', 'string', 'max:100'],
             'parent_id' => ['nullable', 'integer'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'stock_unit' => ['nullable', Rule::in(ClothCategory::UNITS)],
+        ], [
+            'name_ur.required_without' => 'اردو یا انگریزی میں سے کم از کم ایک نام لکھیں۔',
         ]);
+
+        $validated['name_ur'] = trim((string) ($validated['name_ur'] ?? '')) ?: null;
+        $validated['name'] = trim((string) ($validated['name'] ?? '')) ?: $validated['name_ur'];
 
         $duplicate = ClothCategory::where('user_id', $ownerId)
             ->where('parent_id', $validated['parent_id'] ?? null)
-            ->where(fn ($query) => $query->where('name', $validated['name'])->orWhere('name_ur', $validated['name_ur']))
+            ->where(fn ($query) => $query->where('name', $validated['name'])
+                ->when($validated['name_ur'], fn ($query) => $query->orWhere('name_ur', $validated['name_ur'])))
             ->when($category, fn ($query) => $query->whereKeyNot($category->id))
             ->exists();
         if ($duplicate) {

@@ -4044,6 +4044,8 @@
     "رسید پر دکھائیں": "Show on receipt",
     "دکان کی شناخت، رسید اور پرنٹ میں استعمال ہونے والی بنیادی معلومات": "Basic shop details used for identity, receipts and printing",
     "آرڈر اسکرین": "Order screen",
+    "اردو یا انگریزی میں سے کم از کم ایک نام لکھیں۔": "Enter at least one name, in Urdu or English.",
+    "ایک نام کافی ہے۔ دونوں لکھیں تو اردو میں اردو نام اور انگریزی میں انگریزی نام دکھے گا۔": "One name is enough. Fill both and Urdu mode shows the Urdu name, English mode the English one.",
     "نئے آرڈر اور ان کے سوٹ کس طرح نمبر ہوں": "How new orders and their suits are numbered",
     "آرڈر نمبر کے ساتھ ORD لکھا ہو۔ یہ پہلے سے منتخب ہے۔": "Order numbers start with ORD. This is selected by default.",
     "سادہ نمبر": "Simple numbers",

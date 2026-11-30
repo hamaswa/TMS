@@ -37,7 +37,7 @@
                 <button type="button" class="dropdown-item" data-cloth-category-edit
                     data-id="{{ $category->id }}"
                     data-name-ur="{{ $category->name_ur }}"
-                    data-name="{{ $category->name }}"
+                    data-name="{{ $category->name === $category->name_ur ? '' : $category->name }}"
                     data-parent-id="{{ $category->parent_id }}"
                     data-sort-order="{{ $category->sort_order }}"
                     data-has-children="{{ $hasChildren ? 1 : 0 }}"
