@@ -24,15 +24,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('subscriptions:send-expiry-notices')
-            ->dailyAt('09:00')
-            ->timezone('Asia/Karachi')
-            ->withoutOverlapping();
-
-        $schedule->command('demo:reset')
-            ->dailyAt(config('demo.reset_time', '03:00'))
-            ->timezone('Asia/Karachi')
-            ->withoutOverlapping();
+        // Schedules live in routes/console.php; this kernel is not loaded by bootstrap/app.php.
     }
 
     /**
