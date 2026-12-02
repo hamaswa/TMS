@@ -164,11 +164,11 @@
                         <div class="form-group col-md-2"><label for="ends_on">Ends on</label><input id="ends_on" type="date" name="ends_on" value="{{ old('ends_on', $formPlan ? \Illuminate\Support\Carbon::parse($formStart)->addDays($formPlan->billing_period_days - 1)->toDateString() : ($currentSubscription?->ends_on?->copy()->addYear()->toDateString() ?? now()->addYear()->toDateString())) }}" class="form-control" required></div>
                         <div class="form-group col-md-2"><label for="subscription_fee">Fee</label><input id="subscription_fee" type="number" name="fee" value="{{ old('fee', $formPlan ? (float) $formPlan->price : null) }}" class="form-control" min="0" step="0.01" required></div>
                     </div>
-                    @if($business->trial_eligible && $subscriptions->isEmpty())
+                    @if($business->canStartFreeTrial())
                         <p class="small text-success mb-2" data-trial-lock style="display:none"><i class="fas fa-lock"></i> End date and fee are set by the free trial. Untick the box below to enter a paid period instead.</p>
                         <div class="custom-control custom-checkbox mb-3 p-3 pl-5 rounded border" style="background:#f0fdf4;border-color:#bbf7d0!important">
                             <input type="checkbox" class="custom-control-input" id="start_trial" name="start_trial" value="1" @checked(old('start_trial', true))>
-                            <label class="custom-control-label" for="start_trial"><strong><i class="fas fa-gift text-success"></i> Start with the plan's free trial</strong><span class="d-block small text-muted">New client: the plan starts as a free trial (<span data-trial-days>its trial days</span>), fee Rs 0. When the trial ends the shop must pay to keep using the app. Untick to start the paid period now.</span></label>
+                            <label class="custom-control-label" for="start_trial"><strong><i class="fas fa-gift text-success"></i> Start with the plan's free trial</strong><span class="d-block small text-muted">No plan yet: the plan starts as a free trial (<span data-trial-days>its trial days</span>), fee Rs 0. When the trial ends the shop must pay to keep using the app. Untick to start the paid period now.</span></label>
                         </div>
                     @endif
                     <div class="form-group"><label for="subscription_notes">Notes</label><textarea id="subscription_notes" name="notes" class="form-control" rows="2" maxlength="2000">{{ old('notes') }}</textarea></div>

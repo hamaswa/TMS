@@ -44,6 +44,31 @@ class SuperAdminTrialTest extends TestCase
             ->assertOk()->assertSee('آپ کی مفت آزمائش ختم ہو گئی ہے');
     }
 
+    public function test_dashboard_shows_the_free_trial_banner(): void
+    {
+        [$admin, $owner] = $this->accounts(trialEligible: false);
+        $plan = SubscriptionPlan::where('code', 'starter-clothing-monthly')->firstOrFail();
+        $this->assign($admin, $owner, $plan, trial: true);
+
+        $this->actingAs($owner->fresh())->followingRedirects()->get(route('admin.home'))
+            ->assertOk()
+            ->assertSee('data-trial-banner', false)
+            ->assertSee('آپ مفت آزمائش پر ہیں۔')
+            ->assertSee('آزمائش ختم ہونے کی تاریخ:')
+            ->assertSee('13 دن باقی')
+            ->assertDontSee('آپ ہمارے کسی پلان پر نہیں ہیں۔')
+            ->assertDontSee('آپ کی سبسکرپشن جلد ختم ہونے والی ہے۔');
+
+        $this->actingAs($owner->fresh())->followingRedirects()->withSession([\App\Http\Middleware\ApplyUiLocale::SESSION_KEY => 'en'])->get(route('admin.home'))
+            ->assertOk()
+            ->assertSee('You are on a free trial.')
+            ->assertSee('Trial ends on:');
+
+        $this->travelTo(now()->addDays(13));
+        $this->actingAs($owner->fresh())->followingRedirects()->get(route('admin.home'))
+            ->assertOk()->assertSee('Today is the last day of the trial');
+    }
+
     public function test_paying_during_the_trial_starts_the_paid_plan_when_the_trial_ends(): void
     {
         [$admin, $owner, $business] = $this->accounts(trialEligible: true);
@@ -64,20 +89,56 @@ class SuperAdminTrialTest extends TestCase
         $this->assertSame(now()->addDays(14)->toDateString(), $paid->starts_on->toDateString());
     }
 
-    public function test_shops_registered_before_trials_get_the_paid_plan_directly(): void
+    public function test_shops_registered_before_trials_can_start_a_free_trial(): void
     {
         [$admin, $owner, $business] = $this->accounts(trialEligible: false);
         $plan = SubscriptionPlan::where('code', 'starter-clothing-monthly')->firstOrFail();
 
         $this->actingAs($admin)->get(route('administrator.clients.show', $owner))
-            ->assertOk()->assertDontSee("Start with the plan's free trial", false);
+            ->assertOk()->assertSee("Start with the plan's free trial", false);
 
-        // Even if the trial box is sent, an existing shop is not given a trial.
         $this->assign($admin, $owner, $plan, trial: true);
         $subscription = $business->subscriptions()->firstOrFail();
-        $this->assertFalse((bool) $subscription->is_trial);
-        $this->assertSame(1200.0, (float) $subscription->fee);
-        $this->assertSame(now()->addDays(29)->toDateString(), $subscription->ends_on->toDateString());
+        $this->assertTrue($subscription->is_trial);
+        $this->assertSame(0.0, (float) $subscription->fee);
+        $this->assertSame(now()->addDays(13)->toDateString(), $subscription->ends_on->toDateString());
+    }
+
+    public function test_a_cancelled_period_still_allows_a_trial_but_a_running_one_does_not(): void
+    {
+        [$admin, $owner, $business] = $this->accounts(trialEligible: false);
+        $plan = SubscriptionPlan::where('code', 'starter-clothing-monthly')->firstOrFail();
+        $this->assign($admin, $owner, $plan, trial: false);
+        $paid = $business->subscriptions()->firstOrFail();
+
+        // While the paid period runs, no trial is offered.
+        $this->actingAs($admin)->get(route('administrator.clients.show', $owner))
+            ->assertOk()->assertDontSee("Start with the plan's free trial", false);
+
+        $this->actingAs($admin)->patch(route('administrator.subscriptions.cancel', [$owner, $paid]), [
+            'cancellation_reason' => 'Should have been a trial',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->get(route('administrator.clients.show', $owner))
+            ->assertOk()->assertSee("Start with the plan's free trial", false);
+        $this->assign($admin, $owner, $plan, trial: true);
+        $this->assertTrue($business->subscriptions()->latest('id')->firstOrFail()->is_trial);
+    }
+
+    public function test_a_cancelled_trial_is_not_given_again(): void
+    {
+        [$admin, $owner, $business] = $this->accounts(trialEligible: true);
+        $plan = SubscriptionPlan::where('code', 'starter-clothing-monthly')->firstOrFail();
+        $this->assign($admin, $owner, $plan, trial: true);
+        $trial = $business->subscriptions()->firstOrFail();
+        $this->actingAs($admin)->patch(route('administrator.subscriptions.cancel', [$owner, $trial]), [
+            'cancellation_reason' => 'Test',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->get(route('administrator.clients.show', $owner))
+            ->assertOk()->assertDontSee("Start with the plan's free trial", false);
+        $this->assign($admin, $owner, $plan, trial: true);
+        $this->assertFalse((bool) $business->subscriptions()->latest('id')->firstOrFail()->is_trial);
     }
 
     public function test_trial_is_given_only_once(): void

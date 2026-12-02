@@ -217,15 +217,22 @@ class Business extends Model
     }
 
     /**
-     * A new client's first plan starts as a free trial; payment is asked when it ends.
-     * Shops registered before trials existed, or that already had any period, go straight to paid.
+     * A shop with no plan can start on a free trial, once; payment is asked when it ends.
+     * This includes shops registered before trials existed. Periods cancelled by the super
+     * admin don't count, but any trial does, even a cancelled one.
      */
+    public function canStartFreeTrial(): bool
+    {
+        return ! $this->subscriptions()
+            ->where(fn ($query) => $query->where('is_trial', true)->orWhereNull('cancelled_at'))
+            ->exists();
+    }
+
     public function startsWithFreeTrial(?SubscriptionPlan $plan): bool
     {
         return $plan !== null
             && (int) $plan->trial_days > 0
-            && (bool) $this->trial_eligible
-            && ! $this->subscriptions()->exists();
+            && $this->canStartFreeTrial();
     }
 
     /** Tailoring is switched on for the shop and included in its plan. */

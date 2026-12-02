@@ -88,7 +88,23 @@
             @endif
         @else
             @php($subscription = $business?->latestSubscription()->first())
-            @if($subscription && in_array($subscription->state(), ['expiring','expired'], true))
+            {{-- A running free trial gets its own banner, unless a paid plan is already queued after it. --}}
+            @php($trial = $business?->currentSubscription())
+            @php($trial = $trial?->is_trial && ! $business->subscriptions()->whereNull('cancelled_at')->whereDate('starts_on', '>', $trial->ends_on)->exists() ? $trial : null)
+            @if($trial)
+                @php($trialDaysLeft = $trial->daysRemaining())
+                <div class="container-fluid px-3 px-md-4 pt-3" data-trial-banner>
+                    <div class="alert alert-{{ $trialDaysLeft <= 2 ? 'warning' : 'info' }} mb-0 d-flex flex-wrap justify-content-between align-items-center" role="status" style="gap:.5rem">
+                        <div><strong><i class="fas fa-gift" aria-hidden="true"></i> آپ مفت آزمائش پر ہیں۔</strong>
+                            <span>آزمائش ختم ہونے کے بعد کام جاری رکھنے کے لیے پلان کی ادائیگی کریں۔</span>
+                            <div class="mt-1"><strong>آزمائش ختم ہونے کی تاریخ:</strong> {{ \App\Support\DisplayDate::long($trial->ends_on) }}
+                                @if($trialDaysLeft > 0) <span class="badge badge-{{ $trialDaysLeft <= 2 ? 'danger' : 'primary' }}">{{ $trialDaysLeft }} دن باقی</span>@else <span class="badge badge-danger">آج آزمائش کا آخری دن ہے</span>@endif
+                            </div>
+                        </div>
+                        <a class="btn btn-sm btn-success" href="{{ route('admin.subscription.index') }}#plans">ادائیگی کریں</a>
+                    </div>
+                </div>
+            @elseif($subscription && in_array($subscription->state(), ['expiring','expired'], true))
                 <div class="container-fluid px-3 px-md-4 pt-3">
                     <div class="alert alert-{{ $subscription->state()==='expired'?'danger':'warning' }} mb-0 d-flex flex-wrap justify-content-between align-items-center" role="alert">
                         <div><strong>{{ $subscription->state()==='expired'?'آپ کی سبسکرپشن کی میعاد ختم ہو چکی ہے۔':'آپ کی سبسکرپشن جلد ختم ہونے والی ہے۔' }}</strong>

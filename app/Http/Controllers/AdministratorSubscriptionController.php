@@ -86,7 +86,7 @@ class AdministratorSubscriptionController extends Controller
             ? SubscriptionPlan::where('is_active', true)->findOrFail($validated['subscription_plan_id'])
             : null;
 
-        // A new client's first plan starts with the plan's free trial; payment is asked when it ends.
+        // A shop's first plan can start with the plan's free trial; payment is asked when it ends.
         $trial = $request->boolean('start_trial') && $business->startsWithFreeTrial($plan);
         if ($trial) {
             $trialStart = \Illuminate\Support\Carbon::parse($validated['starts_on'])->startOfDay();
