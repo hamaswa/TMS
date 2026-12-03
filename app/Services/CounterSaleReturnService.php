@@ -113,7 +113,8 @@ class CounterSaleReturnService
                 'balance_reduction' => $balanceReduction, 'refund_amount' => $refund, 'credit_amount' => $credit,
                 'settlement_type' => $settlementType, 'payment_method' => $refund > 0 ? $data['payment_method'] : null,
                 'payment_reference' => $refund > 0 ? ($data['payment_reference'] ?? null) : null,
-                'reason' => $data['reason'], 'processed_by_user_id' => $actor->id,
+                // The reason is optional; the column is not nullable, so an empty reason is stored as ''.
+                'reason' => trim((string) ($data['reason'] ?? '')), 'processed_by_user_id' => $actor->id,
             ]);
 
             foreach ($lines as $line) {
@@ -133,7 +134,7 @@ class CounterSaleReturnService
                 'Order_type' => 'Sale Return', 'sale_id' => $lockedReceipt->first_sale_stock_id,
                 'counter_sale_receipt_id' => $lockedReceipt->id, 'customerId' => $return->customer_id, 'userId' => $ownerId,
                 'payment_method' => $return->payment_method, 'payment_reference' => $return->payment_reference,
-                'paid_on' => now()->toDateString(), 'comment' => 'آئٹم واپسی '.$return->reference.' · '.$return->reason,
+                'paid_on' => now()->toDateString(), 'comment' => 'آئٹم واپسی '.$return->reference.($return->reason !== '' ? ' · '.$return->reason : ''),
             ]);
             $return->update(['transaction_id' => $transaction->id]);
             return $return->fresh(['items.saleStock', 'receipt']);

@@ -30,7 +30,7 @@
                 <span class="rr-header-icon"><i class="fas fa-undo-alt"></i></span>
                 <div class="flex-grow-1">
                     <h5 class="mb-0">آئٹم واپسی · <span dir="ltr">{{ $sale->display_number }}</span></h5>
-                    <small>جو آئٹم واپس آیا ہے اسے منتخب کریں</small>
+                    <small>جو آئٹم واپس آئے ان پر نشان لگائیں</small>
                 </div>
                 <button type="button" class="close rr-close" data-dismiss="modal" aria-label="بند کریں">&times;</button>
             </div>
@@ -47,14 +47,18 @@
                                     @csrf
                                     <div class="rr-step"><span>1</span> کون سا آئٹم واپس آیا؟</div>
                                     @foreach ($lines as $line)
+                                        @php($pickId = $formId.'Pick'.$line->id)
                                         <div class="rr-row {{ $line->remaining <= 0 ? 'rr-row--done' : '' }}" data-return-row>
-                                            <div class="rr-row-info">
+                                            @if ($line->remaining > 0)
+                                                <input type="checkbox" class="return-pick rr-check" id="{{ $pickId }}" aria-label="{{ $line->name }} واپس کریں">
+                                            @endif
+                                            <label class="rr-row-info mb-0" @if ($line->remaining > 0) for="{{ $pickId }}" @endif>
                                                 <strong>{{ $line->name }}</strong>
                                                 <small>{{ $line->soldLabel }} · <span dir="ltr">Rs {{ number_format($line->lineTotal, 2) }}</span></small>
                                                 @if ($line->returned > 0 && $line->remaining > 0)
                                                     <small class="text-danger">پہلے واپس: {{ $line->returnedLabel }} {{ $line->unit }}</small>
                                                 @endif
-                                            </div>
+                                            </label>
                                             @if ($line->remaining > 0)
                                                 <div class="rr-qty {{ $line->remaining > 1 || ! $line->perSuit ? '' : 'd-none' }}">
                                                     @if ($line->perSuit)<button type="button" class="btn btn-sm btn-light rr-step-btn" data-step="-1" aria-label="ایک کم">−</button>@endif
@@ -65,11 +69,6 @@
                                                     @if ($line->perSuit)<button type="button" class="btn btn-sm btn-light rr-step-btn" data-step="1" aria-label="ایک زیادہ">+</button>@endif
                                                     <small>{{ $line->unit }} <span class="text-muted">/ {{ rtrim(rtrim(number_format($line->remaining, 2), '0'), '.') }}</span></small>
                                                 </div>
-                                                <label class="rr-pick mb-0">
-                                                    <input type="checkbox" class="return-pick">
-                                                    <span class="rr-pick-off"><i class="fas fa-undo-alt ml-1"></i> واپس کریں</span>
-                                                    <span class="rr-pick-on"><i class="fas fa-check ml-1"></i> منتخب</span>
-                                                </label>
                                             @else
                                                 <span class="rr-done-badge">واپس ہو چکا</span>
                                             @endif
@@ -94,7 +93,7 @@
                                             </div>
                                         </div>
 
-                                        <input name="reason" class="form-control mb-2" minlength="5" maxlength="1000" required placeholder="واپسی کی وجہ، مثلاً رنگ پسند نہیں آیا">
+                                        <input name="reason" class="form-control mb-2" maxlength="1000" placeholder="واپسی کی وجہ (اختیاری)، مثلاً رنگ پسند نہیں آیا">
                                         <input type="hidden" name="restock" value="0">
                                         <div class="custom-control custom-checkbox small">
                                             <input type="checkbox" class="custom-control-input" id="{{ $formId }}Restock" name="restock" value="1" checked>
@@ -192,17 +191,13 @@
     .rr-row:has(.return-pick:checked) { background: #fff4f4; border-color: #f1aeb5; }
     .rr-row--done { background: #f7f8fa; color: #8a94a3; }
     .rr-row-info { flex: 1; display: flex; flex-direction: column; line-height: 1.6; }
+    label.rr-row-info[for] { cursor: pointer; }
+    .rr-check { width: 1.35rem; height: 1.35rem; flex-shrink: 0; cursor: pointer; accent-color: #dc3545; }
     .rr-row-info small { color: #6c757d; }
     .rr-qty { display: none; align-items: center; gap: .3rem; }
     .rr-qty input { width: 4.5rem; }
     .rr-step-btn { width: 2rem; font-weight: 700; padding: .15rem 0; }
     .rr-row:has(.return-pick:checked) .rr-qty:not(.d-none) { display: flex; }
-    .rr-pick { position: relative; cursor: pointer; border: 1px solid #dc3545; color: #dc3545; border-radius: 8px; padding: .3rem .8rem; white-space: nowrap; font-size: .9rem; }
-    .rr-pick input { position: absolute; opacity: 0; pointer-events: none; }
-    .rr-pick-on { display: none; }
-    .rr-pick:has(input:checked) { background: #dc3545; color: #fff; }
-    .rr-pick:has(input:checked) .rr-pick-on { display: inline; }
-    .rr-pick:has(input:checked) .rr-pick-off { display: none; }
     .rr-done-badge { font-size: .8rem; background: #e9ecef; border-radius: 6px; padding: .2rem .6rem; }
     .rr-receipt-line { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem 0; border-bottom: 1px dashed #e1e8f0; font-size: .9rem; }
     .rr-receipt-line--returned [dir="ltr"] { text-decoration: line-through; color: #8a94a3; }

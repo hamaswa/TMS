@@ -343,6 +343,31 @@ class CounterSaleItemReturnTest extends TestCase
         $this->assertEquals(0, (float) Transaction::where('customerId', $customer->id)->sum('remainingBalance'));
     }
 
+    public function test_return_reason_is_optional(): void
+    {
+        $owner = $this->userWithRole('shop_owner');
+        $type = ClothType::create(['name' => 'Lawn', 'user_id' => $owner->id]);
+        $brand = ClothBrand::create(['name' => 'Alkaram', 'user_id' => $owner->id]);
+        $cloth = Cloth::create(['cloth_type_id' => $type->id, 'cloth_brand_id' => $brand->id, 'price' => 100, 'sale_price' => 150, 'color_tracking_mode' => Cloth::COLOR_TRACKING_PER_COLOR, 'user_id' => $owner->id]);
+        ClothColor::create(['cloth_id' => $cloth->id, 'color' => 'White', 'length' => 20, 'average_unit_cost' => 100, 'user_id' => $owner->id]);
+        $customer = Customers::create(['name' => 'Bilal', 'phone_number1' => '03001234567', 'user_id' => $owner->id]);
+        $this->actingAs($owner)->post(route('admin.sellStock'), [
+            'brand_name' => [$brand->id], 'cloth_type' => [$type->id], 'color' => ['White'], 'per_meter' => [150],
+            'clothes_rack' => ['A-1'], 'length' => [2], 'c_name' => $customer->name.'|'.$customer->id,
+            'payment' => 0, 'remain' => 300, 'payment_method' => 'cash', 'paid_on' => now()->toDateString(),
+        ]);
+        $receipt = CounterSaleReceipt::where('user_id', $owner->id)->sole();
+        $item = SaleStock::where('counter_sale_receipt_id', $receipt->id)->sole();
+
+        $this->actingAs($owner)->post(route('admin.counter-sales.returns.store', $receipt), [
+            'items' => [$item->id => 2], 'reason' => '', 'restock' => 1, 'refund_amount' => 0,
+        ])->assertSessionHasNoErrors();
+
+        $return = CounterSaleReturn::sole();
+        $this->assertSame('', $return->reason);
+        $this->assertSame('آئٹم واپسی '.$return->reference, Transaction::findOrFail($return->transaction_id)->comment);
+    }
+
     public function test_cash_on_an_unpaid_return_stays_on_the_customers_dues(): void
     {
         $owner = $this->userWithRole('shop_owner');
