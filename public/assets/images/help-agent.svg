@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Help agent">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3ea0e6"/>
+      <stop offset="1" stop-color="#174f78"/>
+    </linearGradient>
+    <clipPath id="round"><circle cx="32" cy="32" r="32"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="64" height="64" fill="url(#bg)"/>
+    <!-- shirt and collar -->
+    <path d="M8 66c0-12 10.7-20 24-20s24 8 24 20z" fill="#f4f8fc"/>
+    <path d="M26 46l6 8 6-8" fill="#d8e6f3"/>
+    <path d="M30.4 50.5h3.2L35 64h-6z" fill="#15945c"/>
+    <!-- neck -->
+    <rect x="28" y="38" width="8" height="9" rx="3" fill="#e9b48d"/>
+    <!-- head -->
+    <circle cx="32" cy="28" r="12.5" fill="#f5c9a3"/>
+    <!-- hair -->
+    <path d="M19.6 27.5c-.6-8.4 5-14.5 12.6-14.5 7.4 0 13 5.6 12.3 14-1.6-4.6-5.8-7.2-11.3-7.4-5.6-.2-10.6 2.6-13.6 7.9z" fill="#2b2b3a"/>
+    <!-- eyes and smile -->
+    <circle cx="27.3" cy="29" r="1.6" fill="#2b2b3a"/>
+    <circle cx="36.7" cy="29" r="1.6" fill="#2b2b3a"/>
+    <path d="M27.6 33.6q4.4 3.6 8.8 0" fill="none" stroke="#9a5636" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- headset -->
+    <path d="M18.5 29a13.5 13.5 0 0 1 27 0" fill="none" stroke="#10324d" stroke-width="2.6"/>
+    <rect x="15.6" y="25.5" width="5.4" height="9.5" rx="2.7" fill="#10324d"/>
+    <rect x="43" y="25.5" width="5.4" height="9.5" rx="2.7" fill="#10324d"/>
+    <path d="M45.7 34.5c0 5-3.4 6.8-8.6 6.8" fill="none" stroke="#10324d" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="36.4" cy="41.3" r="2" fill="#10324d"/>
+  </g>
+</svg>

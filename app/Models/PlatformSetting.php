@@ -17,6 +17,9 @@ class PlatformSetting extends Model
 
     public const EASYPAISA_QR_PATH = 'easypaisa_qr_path';
 
+    /** The WhatsApp number the help chat offers when no answer matches. */
+    public const SUPPORT_WHATSAPP = 'support_whatsapp';
+
     private const CACHE_KEY = 'platform-settings';
 
     protected $fillable = ['key', 'value'];

@@ -13,6 +13,7 @@ use App\Http\Controllers\AdminStorefrontTailoringController;
 use App\Http\Controllers\BusinessActivityController;
 use App\Http\Controllers\BusinessTeamController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\ClientSubscriptionController;
 use App\Http\Controllers\ClothBrandController;
 use App\Http\Controllers\ClothCategoryController;
@@ -220,6 +221,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'business.status', '
     Route::get('/subscription-required', [ClientSubscriptionController::class, 'required'])->name('subscription.required');
     Route::get('/notifications', [NotificationController::class, 'showNotifications'])->name('notifications.index');
     Route::post('/mark-as-read/{id}', [NotificationController::class, 'readNotifications'])->name('notification.read');
+    // Help chat: works even without an active plan, so a shop can find out how to renew.
+    Route::get('/help/articles', [HelpController::class, 'articles'])->name('help.articles');
+    Route::post('/help/log', [HelpController::class, 'log'])->middleware('throttle:30,1')->name('help.log');
+    Route::post('/help/feedback', [HelpController::class, 'feedback'])->middleware('throttle:30,1')->name('help.feedback');
 });
 
 Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'business.status', 'password.changed', 'role:shop_owner', 'subscription.active', 'business.activity'], 'as' => 'admin.'], function () {

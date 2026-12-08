@@ -17,6 +17,9 @@
 ================================================== -->
 @php($isSuperAdminFooter = request()->is('administrator') || request()->is('administrator/*') || (Auth::check() && Auth::user()->hasRole('administrative')))
 @include('components.confirmation-modal')
+@if (! $isSuperAdminFooter && Auth::check() && Auth::user()->isBusinessMember())
+    @include('inc.help-chat')
+@endif
 @if (($uiLocale ?? 'ur') === 'ur' && ! $isSuperAdminFooter)
     @include('inc.urdu-keyboard')
 @endif

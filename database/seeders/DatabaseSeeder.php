@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
         // ]);
         $this->call([
             RoleSeeder::class,
+            HelpContentSeeder::class,
             UserSeeder::class,
             OptionTypesSeeder::class,
             QaDemoSeeder::class,
