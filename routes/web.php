@@ -13,6 +13,7 @@ use App\Http\Controllers\AdminStorefrontTailoringController;
 use App\Http\Controllers\BusinessActivityController;
 use App\Http\Controllers\BusinessTeamController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\HelpAdminController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\ClientSubscriptionController;
 use App\Http\Controllers\ClothBrandController;
@@ -174,6 +175,18 @@ Route::group(['prefix' => 'administrator', 'middleware' => ['auth', 'role:admini
     Route::put('/subscription-plans/{plan}', [SubscriptionPlanController::class, 'update'])->name('subscription-plans.update');
     Route::get('/payment-settings', [PlatformPaymentSettingsController::class, 'edit'])->name('payment-settings.edit');
     Route::put('/payment-settings', [PlatformPaymentSettingsController::class, 'update'])->name('payment-settings.update');
+    // Help chat content, the support WhatsApp number and what shops searched.
+    Route::get('/help', [HelpAdminController::class, 'index'])->name('help.index');
+    Route::get('/help/searches', [HelpAdminController::class, 'searches'])->name('help.searches');
+    Route::get('/help/articles/create', [HelpAdminController::class, 'create'])->name('help.create');
+    Route::post('/help/articles', [HelpAdminController::class, 'store'])->name('help.store');
+    Route::get('/help/articles/{article}/edit', [HelpAdminController::class, 'edit'])->name('help.edit');
+    Route::put('/help/articles/{article}', [HelpAdminController::class, 'update'])->name('help.update');
+    Route::delete('/help/articles/{article}', [HelpAdminController::class, 'destroy'])->name('help.destroy');
+    Route::post('/help/topics', [HelpAdminController::class, 'storeTopic'])->name('help.topics.store');
+    Route::put('/help/topics/{topic}', [HelpAdminController::class, 'updateTopic'])->name('help.topics.update');
+    Route::delete('/help/topics/{topic}', [HelpAdminController::class, 'destroyTopic'])->name('help.topics.destroy');
+    Route::put('/help/support', [HelpAdminController::class, 'updateSupport'])->name('help.support.update');
     Route::get('/plan-requests/unannounced', [PlanRequestReviewController::class, 'unannounced'])->name('plan-requests.unannounced');
     Route::post('/plan-requests/{planRequest}/approve', [PlanRequestReviewController::class, 'approve'])->name('plan-requests.approve');
     Route::post('/plan-requests/{planRequest}/reject', [PlanRequestReviewController::class, 'reject'])->name('plan-requests.reject');

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One help question with its answer steps and the page it points to. */
 class HelpArticle extends Model
@@ -28,6 +29,17 @@ class HelpArticle extends Model
     public function topic(): BelongsTo
     {
         return $this->belongsTo(HelpTopic::class, 'help_topic_id');
+    }
+
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(HelpFeedback::class);
+    }
+
+    /** Times the question was opened in the help chat. */
+    public function openLogs(): HasMany
+    {
+        return $this->hasMany(HelpSearchLog::class)->where('kind', HelpSearchLog::KIND_OPEN);
     }
 
     public function questionFor(string $locale): string

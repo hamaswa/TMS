@@ -8,15 +8,15 @@ use App\Support\HelpCenter;
 use Illuminate\Database\Seeder;
 
 /**
- * The help chat's first questions. Topics and questions are matched by slug, so running
- * this again adds new ones and updates these, without touching others.
+ * The help chat's first questions. Topics and questions are matched by slug and only added
+ * when missing, so running this again never overwrites what the super admin has edited.
  */
 class HelpContentSeeder extends Seeder
 {
     public function run(): void
     {
         foreach ($this->topics() as $topicSort => $topic) {
-            $model = HelpTopic::updateOrCreate(['slug' => $topic['slug']], [
+            $model = HelpTopic::firstOrCreate(['slug' => $topic['slug']], [
                 'name' => $topic['name'],
                 'name_ur' => $topic['name_ur'],
                 'icon' => $topic['icon'],
@@ -26,7 +26,7 @@ class HelpContentSeeder extends Seeder
             ]);
 
             foreach ($topic['articles'] as $articleSort => $article) {
-                HelpArticle::updateOrCreate(['slug' => $article['slug']], [
+                HelpArticle::firstOrCreate(['slug' => $article['slug']], [
                     'help_topic_id' => $model->id,
                     'question' => $article['q'],
                     'question_ur' => $article['q_ur'],
