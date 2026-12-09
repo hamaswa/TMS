@@ -420,6 +420,58 @@ class CounterOrderWorkflowTest extends TestCase
         $this->actingAs($owner)->get($slip)->assertOk()->assertSee('--slip-line: 1.8; --slip-gap: 9px;', false);
     }
 
+    public function test_a_lone_stitching_job_takes_its_advance_in_the_popup(): void
+    {
+        [$owner, $customer, , , $template] = $this->fixture();
+        $template->update(['system_fields' => ['length']]);
+        $customer->update(['measurement_template_id' => $template->id, 'length' => 40]);
+        $order = CounterOrder::create([
+            'reference' => 'ORD-STITCH-ADVANCE', 'user_id' => $owner->id,
+            'customer_id' => $customer->id, 'created_by_user_id' => $owner->id,
+            'status' => CounterOrder::STATUS_DRAFT,
+        ]);
+
+        // The popup offers the advance only when it sends the job straight to the workshop.
+        $this->actingAs($owner)->get(route('admin.counter-orders.edit', $order))->assertOk()
+            ->assertSee('id="co-finish-payment"', false)
+            ->assertSeeText('ایڈوانس (ابھی وصول رقم)')
+            ->assertSeeText('باقی رقم (حوالگی پر)');
+
+        $job = [
+            'measurement_profile_id' => $customer->id,
+            'measurement_template_id' => $template->id,
+            'quantity' => 1, 'unit_price' => 1500,
+            'due_date' => now()->addWeek()->toDateString(),
+            'finish_now' => 1,
+        ];
+
+        // Too much, or a wallet payment with no reference, saves nothing.
+        $this->actingAs($owner)->post(route('admin.counter-orders.tailoring-items.store', $order), $job + ['payment' => 1600])
+            ->assertSessionHasErrors(['payment' => 'ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا: Rs. 1,500.00']);
+        $this->actingAs($owner)->post(route('admin.counter-orders.tailoring-items.store', $order), $job + [
+            'payment' => 500, 'payment_method' => 'easypaisa',
+        ])->assertSessionHasErrors('payment_reference');
+        $this->assertSame(0, $order->items()->count());
+
+        $response = $this->actingAs($owner)->post(route('admin.counter-orders.tailoring-items.store', $order), $job + [
+            'payment' => 500, 'payment_method' => 'easypaisa', 'payment_reference' => 'EP-7788',
+        ])->assertSessionHasNoErrors();
+
+        $item = $order->items()->firstOrFail();
+        $response->assertRedirect(route('admin.order-prints', ['id' => $item->source_record_id]))
+            ->assertSessionHas('success', 'سلائی آرڈر ورکشاپ میں بھیج دیا گیا ہے۔ Rs. 500.00 ایڈوانس وصول ہو گیا، باقی حوالگی پر۔');
+        $order->refresh();
+        $this->assertSame(CounterOrder::STATUS_CLOSED, $order->status);
+        $this->assertSame('500.00', $order->paid_amount);
+        $this->assertSame('1000.00', $order->balance_amount);
+        // The tailoring order's own payment record carries the advance, so the slip and its account show it.
+        $this->assertDatabaseHas('transactions', [
+            'orderId' => $item->source_record_id, 'Order_type' => 'Tailor',
+            'recivedPayment' => 500, 'remainingBalance' => 1000,
+            'payment_method' => 'easypaisa', 'payment_reference' => 'EP-7788',
+        ]);
+    }
+
     public function test_stitching_templates_are_limited_to_measurements_saved_for_each_family_member(): void
     {
         [$owner, $customer, , , $shalwarTemplate] = $this->fixture();

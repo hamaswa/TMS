@@ -4139,5 +4139,12 @@
     "حوالہ رسید پر": "reference on the receipt",
     "آزمائش ختم ہونے کے بعد کام جاری رکھنے کے لیے پلان کی ادائیگی کریں۔": "To keep using the app after the trial ends, pay for a plan.",
     "آزمائش ختم ہونے کی تاریخ": "Trial ends on",
-    "آج آزمائش کا آخری دن ہے": "Today is the last day of the trial"
+    "آج آزمائش کا آخری دن ہے": "Today is the last day of the trial",
+    "باقی رقم": "Remaining",
+    "حوالگی پر": "on delivery",
+    "یہ سلائی ابھی ورکشاپ بھیجی جائے گی۔ گاہک نے ایڈوانس دیا ہو تو نیچے درج کریں؛ باقی رقم حوالگی پر وصول ہوگی۔": "This stitching goes to the workshop now. If the customer paid an advance, enter it below; the rest is collected on delivery.",
+    "ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا۔": "The advance cannot be more than the total payable.",
+    "ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا": "The advance cannot be more than the total payable",
+    "سلائی آرڈر ورکشاپ میں بھیج دیا گیا ہے۔": "The stitching order has been sent to the workshop.",
+    "ایڈوانس وصول ہو گیا، باقی حوالگی پر۔": "advance received, the rest on delivery."
 }

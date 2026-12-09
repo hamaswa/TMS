@@ -574,6 +574,10 @@
             cursor: pointer
         }
 
+        .co-finish-field[hidden] {
+            display: none !important
+        }
+
         .co-calculated {
             display: flex;
             align-items: center;
@@ -1664,6 +1668,29 @@
                                             class="text-muted">(اختیاری)</small></label>
                                     <textarea id="co-tailoring-note" class="form-control" name="note" rows="2"></textarea>
                                 </div>
+                                {{-- Shown only when this popup sends the job straight to the workshop: the order
+                                     screen's payment box is skipped then, so the advance is taken here. --}}
+                                <p class="is-wide co-help co-finish-field mb-0" hidden>یہ سلائی ابھی ورکشاپ بھیجی جائے گی۔ گاہک نے ایڈوانس دیا ہو تو نیچے درج کریں؛ باقی رقم حوالگی پر وصول ہوگی۔</p>
+                                <div class="is-wide co-calculated co-finish-field" id="co-finish-previous-row" hidden><span>پچھلا بقایا</span><strong
+                                        id="co-finish-previous" dir="ltr">Rs. 0.00</strong></div>
+                                <div class="is-wide co-calculated co-finish-field" hidden><span>کل قابلِ وصول</span><strong
+                                        id="co-finish-payable" dir="ltr">Rs. 0.00</strong></div>
+                                <div class="co-finish-field" hidden><label class="d-flex justify-content-between align-items-center"
+                                        for="co-finish-payment"><span>ایڈوانس (ابھی وصول رقم)</span><button type="button"
+                                            class="btn btn-link btn-sm p-0" id="co-finish-pay-full">پوری رقم</button></label><input
+                                        id="co-finish-payment" class="form-control" type="number" name="payment" min="0"
+                                        step="0.01" value="0" disabled></div>
+                                <div class="co-finish-field" hidden><label for="co-finish-method">ادائیگی کا طریقہ</label><select
+                                        id="co-finish-method" class="form-control" name="payment_method" disabled>
+                                        @foreach ($paymentMethods as $value => $label)
+                                            <option value="{{ $value }}" @selected($value === 'cash')>{{ $label }}</option>
+                                        @endforeach
+                                    </select></div>
+                                <div class="is-wide co-finish-field" hidden><label for="co-finish-reference">حوالہ نمبر <small
+                                            class="text-muted">(اگر لاگو ہو)</small></label><input id="co-finish-reference"
+                                        class="form-control" name="payment_reference" maxlength="255" disabled></div>
+                                <div class="is-wide co-calculated co-finish-field" hidden><span>باقی رقم (حوالگی پر)</span><strong
+                                        id="co-finish-remaining" class="text-danger" dir="ltr">Rs. 0.00</strong></div>
                             </div>
                         </div>
                         <div class="modal-footer"><button class="co-btn" type="button"
@@ -2722,7 +2749,52 @@
                             finish.value = alone ? '1' : '0';
                             finishButton.querySelector('[data-label-add]').hidden = alone;
                             finishButton.querySelector('[data-label-finish]').hidden = !alone;
+                            // The order screen's payment box is skipped, so the advance is taken in the popup.
+                            form.querySelectorAll('.co-finish-field').forEach(function(field) {
+                                field.hidden = !alone;
+                                field.querySelectorAll('input, select').forEach(function(input) {
+                                    input.disabled = !alone;
+                                });
+                            });
+                            updateFinishPay();
                         };
+                        var finishPayment = form.querySelector('#co-finish-payment');
+                        var finishPreviousDue = function() {
+                            if (typeof savedDrafts !== 'undefined') return Number(savedDrafts.previousDue || 0);
+                            var box = document.getElementById('co-total');
+                            return box ? Number(box.dataset.previousDue || 0) : 0;
+                        };
+                        var finishMoney = function(value) {
+                            return 'Rs. ' + value.toLocaleString('en-PK', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            });
+                        };
+                        var updateFinishPay = function() {
+                            if (!finishPayment) return;
+                            var stitching = Math.max(0, Number(suitQuantity ? suitQuantity.value : 0) || 0) *
+                                Math.max(0, Number(tailoringPrice ? tailoringPrice.value : 0) || 0),
+                                previous = finishPreviousDue(),
+                                payable = Math.round((stitching + previous) * 100) / 100,
+                                paid = Math.max(0, Number(finishPayment.value || 0));
+                            finishPayment.max = payable.toFixed(2);
+                            finishPayment.setCustomValidity(paid > payable + 0.001 ?
+                                'ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا۔' : '');
+                            form.querySelector('#co-finish-previous').textContent = finishMoney(previous);
+                            form.querySelector('#co-finish-previous-row').hidden = finish.value !== '1' || previous <= 0;
+                            form.querySelector('#co-finish-payable').textContent = finishMoney(payable);
+                            form.querySelector('#co-finish-remaining').textContent = finishMoney(Math.max(0, payable - paid));
+                        };
+                        if (finishPayment) {
+                            finishPayment.addEventListener('input', updateFinishPay);
+                            form.querySelector('#co-finish-pay-full').addEventListener('click', function() {
+                                updateFinishPay();
+                                finishPayment.value = finishPayment.max;
+                                updateFinishPay();
+                            });
+                            if (suitQuantity) suitQuantity.addEventListener('input', updateFinishPay);
+                            if (tailoringPrice) tailoringPrice.addEventListener('input', updateFinishPay);
+                        }
                         if (window.jQuery) jQuery(form.closest('.modal')).on('show.bs.modal', syncFinish);
                         form.addEventListener('submit', syncFinish);
                         syncFinish();

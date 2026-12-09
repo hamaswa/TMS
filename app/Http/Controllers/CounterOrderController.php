@@ -952,6 +952,23 @@ class CounterOrderController extends Controller
         }
         $lineTotal = round((int) $validated['quantity'] * (float) $validated['unit_price'], 2);
 
+        // Sent straight to the workshop: the advance comes from the popup, checked before anything is saved.
+        $advance = ['payment' => 0, 'payment_method' => 'cash', 'payment_reference' => null];
+        if ($request->boolean('finish_now')) {
+            $maxAdvance = round($lineTotal + app(CounterOrderService::class)->previousDue($counterOrder), 2);
+            $advance = array_merge($advance, array_filter($request->validate([
+                'payment' => ['nullable', 'numeric', 'min:0', 'max:' . $maxAdvance],
+                'payment_method' => ['nullable', Rule::in(array_keys(PaymentMethods::LABELS))],
+                'payment_reference' => ['nullable', 'string', 'max:255'],
+            ], [
+                'payment.max' => 'ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا: Rs. ' . number_format($maxAdvance, 2),
+            ]), fn ($value) => $value !== null && $value !== ''));
+            if ((float) $advance['payment'] > 0
+                && PaymentMethods::requiresReference($advance['payment_method'])
+                && blank($advance['payment_reference'])) {
+                return back()->withErrors(['payment_reference' => 'اس ادائیگی کے طریقے کے لیے حوالہ نمبر درج کریں۔'])->withInput();
+            }
+        }
 
         $tailor = null;
         $rate = null;
@@ -984,16 +1001,25 @@ class CounterOrderController extends Controller
         ]);
         $counterOrder->recalculate();
 
-        // Stitching is paid at delivery, so when this job is the order's only new item the popup finishes
-        // it: confirmed with nothing received, order closed, and straight to the tailoring slip.
+        // When this job is the order's only new item the popup finishes it: confirmed with the advance
+        // given in the popup (the rest is paid at delivery), order closed, and straight to the tailoring slip.
         if ($request->boolean('finish_now')) {
             $drafts = $counterOrder->items()->where('status', CounterOrderItem::STATUS_DRAFT)->get();
             if ($drafts->count() === 1 && $drafts->first()->is($item) && $this->canManageItem($request, $item)) {
-                app(CounterOrderService::class)->confirm($counterOrder->fresh(), $request->user(), 0, 'cash', null);
+                $paid = round((float) $advance['payment'], 2);
+                app(CounterOrderService::class)->confirm(
+                    $counterOrder->fresh(),
+                    $request->user(),
+                    $paid,
+                    $advance['payment_method'],
+                    $advance['payment_reference'],
+                );
                 $this->closeWhenAllConfirmed($request, $counterOrder);
 
                 return redirect()->route('admin.order-prints', ['id' => $item->fresh()->source_record_id])
-                    ->with('success', 'سلائی آرڈر ورکشاپ میں بھیج دیا گیا ہے۔ ادائیگی حوالگی پر ہوگی۔');
+                    ->with('success', $paid > 0
+                        ? 'سلائی آرڈر ورکشاپ میں بھیج دیا گیا ہے۔ Rs. ' . number_format($paid, 2) . ' ایڈوانس وصول ہو گیا، باقی حوالگی پر۔'
+                        : 'سلائی آرڈر ورکشاپ میں بھیج دیا گیا ہے۔ ادائیگی حوالگی پر ہوگی۔');
             }
         }
 

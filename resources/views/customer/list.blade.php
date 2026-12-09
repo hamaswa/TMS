@@ -627,7 +627,19 @@
             var customerPagination = $('#customerPagination');
             var customerDataTable;
 
+            // Removes the DataTable whether or not the last start finished, so it can always start again.
+            function destroyCustomerTable() {
+                if ($.fn.DataTable.isDataTable(customerTable)) {
+                    customerTable.DataTable().destroy();
+                }
+                customerDataTable = null;
+            }
+
             function initializeCustomerTable() {
+                destroyCustomerTable();
+                // "No customer found" is one cell across every column, which DataTables cannot load;
+                // the plain table shows it fine and there are no family rows to open.
+                if (customerTable.find('tbody td[colspan]').length) return;
                 customerDataTable = customerTable.DataTable({
                     dom: 't',
                     paging: false,
@@ -673,7 +685,7 @@
                     dataType: 'json',
                     headers: { Accept: 'application/json' },
                     success: function (response) {
-                        customerDataTable.destroy();
+                        destroyCustomerTable();
                         customerTable.find('tbody').html(response.html);
                         initializeCustomerTable();
                         customerPagination.html(response.pagination || '');
@@ -692,6 +704,7 @@
             }
 
             function toggleCustomerFamily(parentRow) {
+                if (!customerDataTable) return;
                 var dataRow = customerDataTable.row(parentRow);
                 var button = parentRow.find('.customer-family-toggle');
 
@@ -760,7 +773,7 @@
                             .toggleClass('is-due', balance > 0)
                             .toggleClass('is-clear', balance <= 0)
                             .text('Rs. ' + formatMoney(balance));
-                        if (balanceElement.length) {
+                        if (balanceElement.length && customerDataTable) {
                             customerDataTable.cell(balanceElement.closest('td')).invalidate('dom');
                         }
 
