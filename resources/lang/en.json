@@ -4146,5 +4146,13 @@
     "ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا۔": "The advance cannot be more than the total payable.",
     "ایڈوانس کل قابلِ وصول رقم سے زیادہ نہیں ہو سکتا": "The advance cannot be more than the total payable",
     "سلائی آرڈر ورکشاپ میں بھیج دیا گیا ہے۔": "The stitching order has been sent to the workshop.",
-    "ایڈوانس وصول ہو گیا، باقی حوالگی پر۔": "advance received, the rest on delivery."
+    "ایڈوانس وصول ہو گیا، باقی حوالگی پر۔": "advance received, the rest on delivery.",
+    "رعایتی قیمت درج کریں۔": "Enter the discounted price.",
+    "رعایتی قیمت نئے آئٹمز کی رقم سے زیادہ نہیں ہو سکتی۔": "The discounted price cannot be more than the new items' amount.",
+    "واک اِن فروخت کے لیے پوری ادائیگی لازم ہے؛ کم رقم لینی ہو تو رعایت پر نشان لگا کر قیمت درج کریں۔ سلائی یا ادھار کے لیے پہلے گاہک منتخب کریں۔": "A walk-in sale must be paid in full; to take less, tick Discount and enter the price. For stitching or credit, select a customer first.",
+    "گاہک نے": "The customer has paid",
+    "ہی ادا کیے ہیں، اس سے زیادہ نقد واپس نہیں دے سکتے۔ باقی رقم بقایا سے کم ہوگی۔": "only; you cannot give back more cash than that. The rest comes off the balance.",
+    "گاہک نے ابھی کوئی رقم ادا نہیں کی، اس لیے واپسی کی رقم بقایا سے کم ہوگی۔": "The customer has not paid anything yet, so the return comes off their balance.",
+    "گاہک نے ابھی کوئی رقم ادا نہیں کی، اس لیے نقد واپس نہیں دے سکتے۔": "The customer has not paid anything yet, so no cash can be given back.",
+    "لکھیں، پوری رقم بقایا سے کم ہوگی۔": "is the amount to enter; the full amount comes off the balance."
 }

@@ -343,6 +343,38 @@ class CounterSaleItemReturnTest extends TestCase
         $this->assertEquals(0, (float) Transaction::where('customerId', $customer->id)->sum('remainingBalance'));
     }
 
+    public function test_one_of_two_identical_unpaid_suits_can_be_returned_from_all_sales(): void
+    {
+        $owner = $this->userWithRole('shop_owner');
+        $type = ClothType::create(['name' => 'Lawn', 'user_id' => $owner->id]);
+        $brand = ClothBrand::create(['name' => 'Alkaram', 'user_id' => $owner->id]);
+        $cloth = Cloth::create(['cloth_type_id' => $type->id, 'cloth_brand_id' => $brand->id, 'price' => 100, 'sale_price' => 150, 'color_tracking_mode' => Cloth::COLOR_TRACKING_PER_COLOR, 'user_id' => $owner->id]);
+        $white = ClothColor::create(['cloth_id' => $cloth->id, 'color' => 'White', 'length' => 20, 'average_unit_cost' => 100, 'user_id' => $owner->id]);
+        $customer = Customers::create(['name' => 'Eagan', 'phone_number1' => '03001234567', 'user_id' => $owner->id]);
+        $this->actingAs($owner)->post(route('admin.sellStock'), [
+            'brand_name' => [$brand->id, $brand->id], 'cloth_type' => [$type->id, $type->id], 'color' => ['White', 'White'],
+            'per_meter' => [150, 150], 'clothes_rack' => ['A-1', 'A-1'], 'length' => [4, 4],
+            'c_name' => $customer->name.'|'.$customer->id,
+            'payment' => 0, 'remain' => 1200, 'payment_method' => 'cash', 'paid_on' => now()->toDateString(),
+        ]);
+        $receipt = CounterSaleReceipt::where('user_id', $owner->id)->sole();
+        [$first, $second] = SaleStock::where('counter_sale_receipt_id', $receipt->id)->orderBy('id')->get()->all();
+        $page = route('admin.sales.all');
+        $return = fn (float $cash) => $this->actingAs($owner)->followingRedirects()->from($page)
+            ->post(route('admin.counter-sales.returns.store', $receipt), [
+                'items' => [$first->id => 0, $second->id => 4], 'restock' => 1, 'refund_amount' => $cash, 'payment_method' => 'cash',
+            ])->assertOk();
+
+        // The popup knows nothing was paid, and a refused return says why on this page.
+        $this->actingAs($owner)->get($page)->assertOk()->assertSee('data-customer-paid="0"', false);
+        $return(600)->assertSeeText('گاہک نے ابھی کوئی رقم ادا نہیں کی');
+        $this->assertSame(0, CounterSaleReturn::count());
+
+        $return(0)->assertSeeText('محفوظ، اسٹاک اور اسی فروخت کا کھاتہ درست ہو گیا ہے۔');
+        $this->assertEquals(600, (float) Transaction::where('customerId', $customer->id)->sum('remainingBalance'));
+        $this->assertEquals(16, (float) $white->fresh()->length);
+    }
+
     public function test_return_reason_is_optional(): void
     {
         $owner = $this->userWithRole('shop_owner');

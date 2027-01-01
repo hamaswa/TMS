@@ -130,9 +130,9 @@ class CounterOrderService
         });
     }
 
-    public function confirm(CounterOrder $order, User $actor, float $payment, string $method, ?string $reference): CounterOrder
+    public function confirm(CounterOrder $order, User $actor, float $payment, string $method, ?string $reference, ?float $finalPrice = null): CounterOrder
     {
-        return DB::transaction(function () use ($order, $actor, $payment, $method, $reference) {
+        return DB::transaction(function () use ($order, $actor, $payment, $method, $reference, $finalPrice) {
             $order = CounterOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($order->isClosed()) {
                 throw ValidationException::withMessages(['order' => 'بند آرڈر میں نئی تصدیق نہیں ہو سکتی۔']);
@@ -145,11 +145,17 @@ class CounterOrderService
                 throw ValidationException::withMessages(['order' => 'تصدیق کے لیے کوئی نیا آئٹم موجود نہیں ہے۔']);
             }
             $draftTotal = round((float) $draftItems->sum('line_total'), 2);
+            $discount = $finalPrice === null ? 0.0 : round($draftTotal - $finalPrice, 2);
+            if ($discount < 0 || $discount > $draftTotal) {
+                throw ValidationException::withMessages(['final_price' => 'رعایتی قیمت نئے آئٹمز کی رقم سے زیادہ نہیں ہو سکتی۔']);
+            }
+            $this->applyDiscount($draftItems, $draftTotal, $discount);
+            $draftTotal = round($draftTotal - $discount, 2);
             if ($order->customer?->is_walk_in && (
                 $draftItems->contains('type', CounterOrderItem::TYPE_TAILORING)
                 || round($payment, 2) !== $draftTotal
             )) {
-                throw ValidationException::withMessages(['payment' => 'واک اِن فروخت کے لیے پوری ادائیگی لازم ہے؛ سلائی یا ادھار کے لیے پہلے گاہک منتخب کریں۔']);
+                throw ValidationException::withMessages(['payment' => 'واک اِن فروخت کے لیے پوری ادائیگی لازم ہے؛ کم رقم لینی ہو تو رعایت پر نشان لگا کر قیمت درج کریں۔ سلائی یا ادھار کے لیے پہلے گاہک منتخب کریں۔']);
             }
             $order->recalculate();
             $previousDue = $this->previousDue($order);
@@ -183,7 +189,8 @@ class CounterOrderService
                         data_get($item->details, 'sale_price_basis', Cloth::SALE_PRICE_PER_SUIT)
                     )->all(),
                     'suit_quantity' => $clothItems->map(fn ($item) => (float) $item->quantity)->all(),
-                    'suit_unit_price' => $clothItems->map(fn ($item) => (float) $item->unit_price)->all(),
+                    // The sale keeps the price after discount, so returns and profit use what was really charged.
+                    'suit_unit_price' => $clothItems->map(fn ($item) => $item->chargedUnitPrice())->all(),
                     'customer_mode' => 'regular',
                     'existing_customer_id' => $order->customer_id,
                     'payment' => $clothPayment,
@@ -237,6 +244,32 @@ class CounterOrderService
 
             return $order->fresh(['items.cloth.brand', 'items.cloth.type', 'items.measurementProfile', 'customer']);
         });
+    }
+
+    /**
+     * Shares a discount over the new items by their amount. Each line_total becomes the discounted
+     * amount; unit_price keeps the original price and details.discount keeps the line's share.
+     */
+    private function applyDiscount(\Illuminate\Support\Collection $items, float $total, float $discount): void
+    {
+        if ($discount <= 0) {
+            return;
+        }
+        $remainingTotal = $total;
+        $remainingDiscount = $discount;
+        foreach ($items as $item) {
+            $lineTotal = (float) $item->line_total;
+            if ($remainingTotal <= 0 || $lineTotal <= 0) {
+                continue;
+            }
+            $share = round($remainingDiscount * $lineTotal / $remainingTotal, 2);
+            $item->update([
+                'line_total' => round($lineTotal - $share, 2),
+                'details' => array_merge($item->details ?? [], ['discount' => $share]),
+            ]);
+            $remainingTotal = round($remainingTotal - $lineTotal, 2);
+            $remainingDiscount = round($remainingDiscount - $share, 2);
+        }
     }
 
     private function createTailoringOrder(

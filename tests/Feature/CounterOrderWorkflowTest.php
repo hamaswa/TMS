@@ -1024,6 +1024,72 @@ class CounterOrderWorkflowTest extends TestCase
             ->assertOk()->assertSee('<strong>Walk-in</strong>', false)->assertDontSeeText($order->customer->name);
     }
 
+    public function test_walk_in_can_buy_cloth_at_a_discount_with_nothing_left_owing(): void
+    {
+        [$owner, , $cloth, $stock] = $this->fixture();
+        $this->actingAs($owner)->post(route('admin.counter-orders.store'), [])->assertSessionHasNoErrors();
+        $order = CounterOrder::latest('id')->firstOrFail();
+        foreach ([[2, 600], [1, 300]] as [$length, $total]) {
+            $this->actingAs($owner)->post(route('admin.counter-orders.cloth-items.store', $order), [
+                'cloth_id' => $cloth->id, 'color' => $stock->color, 'length' => $length, 'total_price' => $total,
+            ])->assertSessionHasNoErrors();
+        }
+        $confirm = fn (array $data) => $this->actingAs($owner)
+            ->post(route('admin.counter-orders.confirm', $order), $data + ['payment_method' => 'cash']);
+
+        $confirm(['payment' => 0, 'discounted' => 1, 'final_price' => 901])->assertSessionHasErrors('final_price');
+        $confirm(['payment' => 800, 'discounted' => 1])->assertSessionHasErrors('final_price');
+        // A price left in the box without the tick is ignored.
+        $confirm(['payment' => 800, 'final_price' => 800])->assertSessionHasErrors('payment');
+        $confirm(['payment' => 700, 'discounted' => 1, 'final_price' => 800])->assertSessionHasErrors('payment');
+        $confirm(['payment' => 900, 'discounted' => 1, 'final_price' => 800])->assertSessionHasErrors('payment');
+        $this->assertEquals(900, (float) $order->items()->sum('line_total'));
+
+        $confirm(['payment' => 800, 'discounted' => 1, 'final_price' => 800])->assertSessionHasNoErrors();
+
+        $order->refresh();
+        $this->assertEquals([800, 800, 0], [(float) $order->subtotal, (float) $order->paid_amount, (float) $order->balance_amount]);
+        $this->assertEqualsWithDelta(100, $order->items->sum(fn ($item) => $item->discountAmount()), 0.001);
+        $this->assertDatabaseHas('transactions', [
+            'customerId' => $order->customer_id, 'Order_type' => 'Sale', 'recivedPayment' => 800, 'remainingBalance' => 0,
+        ]);
+        $this->actingAs($owner)->get(route('admin.counter-orders.print', $order))
+            ->assertOk()->assertSeeText('Rs. 800.00')->assertSeeText('Rs. 533.33')->assertSeeText('Rs. 266.67')
+            // The customer's slip never shows the original prices or that a discount was given.
+            ->assertDontSeeText('رعایت')->assertDontSeeText('Rs. 900.00')
+            ->assertDontSeeText('Rs. 600.00')->assertDontSeeText('Rs. 300.00');
+    }
+
+    public function test_discount_on_cloth_and_stitching_leaves_only_the_rest_on_the_customers_account(): void
+    {
+        [$owner, $customer, $cloth, $stock, $template] = $this->fixture();
+        $order = CounterOrder::create([
+            'reference' => 'ORD-DISCOUNT', 'user_id' => $owner->id, 'customer_id' => $customer->id,
+            'created_by_user_id' => $owner->id, 'status' => CounterOrder::STATUS_DRAFT,
+        ]);
+        // Two suits sold per suit, and a stitching job.
+        $order->items()->create([
+            'type' => 'cloth', 'status' => 'draft', 'cloth_id' => $cloth->id, 'quantity' => 2, 'length' => 2,
+            'unit_price' => 500, 'line_total' => 1000, 'details' => ['color' => $stock->color, 'sale_price_basis' => 'per_suit'],
+        ]);
+        $order->items()->create([
+            'type' => 'tailoring', 'status' => 'draft', 'measurement_profile_id' => $customer->id,
+            'measurement_template_id' => $template->id, 'quantity' => 1, 'unit_price' => 1000, 'line_total' => 1000,
+            'due_date' => now()->addDay()->toDateString(),
+            'details' => ['measurement_snapshot' => [['source_key' => 'length', 'label' => 'Length', 'value' => '40', 'sort_order' => 0]]],
+        ]);
+
+        $this->actingAs($owner)->post(route('admin.counter-orders.confirm', $order), [
+            'payment' => 1000, 'discounted' => 1, 'final_price' => 1800, 'payment_method' => 'cash',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals(800, (float) $order->fresh()->balance_amount);
+        $this->assertEquals(800, (float) \App\Models\Transaction::where('customerId', $customer->id)->sum('remainingBalance'));
+        // Returns refund the discounted price, and the workshop order carries the discounted total.
+        $this->assertEquals(450, (float) \App\Models\SaleStock::latest('id')->first()->suit_unit_price);
+        $this->assertEquals(900, (float) Order::latest('id')->first()->totalPayment);
+    }
+
     public function test_anonymous_walk_in_must_be_identified_before_stitching(): void
     {
         [$owner, $customer, $cloth, $stock, $template] = $this->fixture();

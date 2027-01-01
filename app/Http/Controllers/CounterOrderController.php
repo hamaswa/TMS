@@ -1158,8 +1158,15 @@ class CounterOrderController extends Controller
         $draftItems = $counterOrder->items()->where('status', CounterOrderItem::STATUS_DRAFT)->get();
         abort_unless($draftItems->every(fn(CounterOrderItem $item) => $this->canManageItem($request, $item)), 403);
         $draftTotal = (float) $counterOrder->items()->where('status', CounterOrderItem::STATUS_DRAFT)->sum('line_total');
+        // With the discount box ticked, the typed price replaces the new items' total.
+        $finalPrice = $request->boolean('discounted') ? round((float) $request->validate([
+            'final_price' => ['required', 'numeric', 'min:0', 'max:' . round($draftTotal, 2)],
+        ], [
+            'final_price.required' => 'رعایتی قیمت درج کریں۔',
+            'final_price.max' => 'رعایتی قیمت نئے آئٹمز کی رقم سے زیادہ نہیں ہو سکتی۔',
+        ])['final_price'], 2) : null;
         // The customer may also clear the previous unpaid balance of this order.
-        $maxPayment = round($draftTotal + $service->previousDue($counterOrder), 2);
+        $maxPayment = round(($finalPrice ?? $draftTotal) + $service->previousDue($counterOrder), 2);
         $validated = $request->validate([
             'payment' => ['required', 'numeric', 'min:0', 'max:' . $maxPayment],
             'payment_method' => ['required', Rule::in(array_keys(PaymentMethods::LABELS))],
@@ -1176,6 +1183,7 @@ class CounterOrderController extends Controller
             (float) $validated['payment'],
             $validated['payment_method'],
             $validated['payment_reference'] ?? null,
+            $finalPrice,
         );
 
         // The counter screen closes the order with its confirmation, so there is no separate "close" step.

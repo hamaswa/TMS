@@ -22,6 +22,13 @@
     $otherDues = $canSeeDues
         ? max(0, round((float) request()->attributes->get($duesKey) - max(0, (float) $sale->balance), 2))
         : 0;
+    // What the customer has paid the shop so far (less earlier refunds): cash given back can't exceed it.
+    $paidKey = 'receipt_return_modal.customer_paid.'.$customer->id;
+    if (! request()->attributes->has($paidKey)) {
+        request()->attributes->set($paidKey, (float) \App\Models\Transaction::where('userId', (string) auth()->user()->businessOwnerId())
+            ->where('customerId', (string) $customer->id)->sum('recivedPayment'));
+    }
+    $customerPaid = max(0, round((float) request()->attributes->get($paidKey), 2));
 @endphp
 <div class="modal fade rr-modal" id="{{ $modalId }}" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
@@ -42,7 +49,7 @@
                         <div class="rr-card">
                             @if ($canReturn)
                                 <form method="POST" id="{{ $formId }}" action="{{ route('admin.counter-sales.returns.store', $sale->receipt) }}"
-                                    class="receipt-return-form" data-outstanding="{{ $receiptDues }}" data-other-dues="{{ $otherDues }}"
+                                    class="receipt-return-form" data-outstanding="{{ $receiptDues }}" data-other-dues="{{ $otherDues }}" data-customer-paid="{{ $customerPaid }}"
                                     data-confirm="کیا آپ منتخب آئٹم واپس کرنا چاہتے ہیں؟">
                                     @csrf
                                     <div class="rr-step"><span>1</span> کون سا آئٹم واپس آیا؟</div>

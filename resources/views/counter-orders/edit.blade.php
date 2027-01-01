@@ -1551,6 +1551,14 @@
                                 action="{{ route('admin.counter-orders.confirm', $counterOrder) }}"
                                 @if ($draftItems->isEmpty()) hidden @endif>@csrf<input type="hidden" name="close_after" value="1"><p class="co-help">
                                     {{ $confirmationHint }}</p>
+                                <div class="form-group">
+                                    <label class="d-flex align-items-center mb-0" for="co-discounted" style="gap:8px;cursor:pointer"><input
+                                            id="co-discounted" type="checkbox" name="discounted" value="1" @checked(old('discounted'))><span>رعایت</span></label>
+                                    <div id="co-final-price-box" class="mt-2" @if (!old('discounted')) hidden @endif><label for="co-final-price">قیمت</label><input
+                                            id="co-final-price" class="form-control" type="number" name="final_price" min="0"
+                                            step="0.01" value="{{ old('final_price') }}" required @disabled(!old('discounted'))
+                                            data-max-message="رعایتی قیمت نئے آئٹمز کی رقم سے زیادہ نہیں ہو سکتی۔"></div>
+                                </div>
                                 <div class="form-group"><label class="d-flex justify-content-between align-items-center">
                                         <span>ابھی وصول رقم</span>
                                         <button type="button" class="btn btn-link btn-sm p-0" id="co-pay-full">پوری رقم</button>
@@ -2473,13 +2481,31 @@
                     };
                 })(document.getElementById('co-total'));
 
+                // True while confirming saves the picked items: a row being saved is briefly counted twice, which
+                // must not clear the agreed price or change the payment.
+                var confirming = false;
+
                 function renderDraftTotals() {
+                    if (confirming) return;
                     var cart = window.coCart || {count: 0, total: 0},
                         picked = pendingRow(),
                         count = savedDrafts.count + cart.count + (picked ? 1 : 0),
                         draftTotal = savedDrafts.total + cart.total + (picked ? picked.total : 0),
                         previousDue = savedDrafts.previousDue,
-                        payable = draftTotal + previousDue;
+                        discounted = document.getElementById('co-discounted'),
+                        finalPrice = document.getElementById('co-final-price');
+                    if (discounted) {
+                        // The agreed price was for the earlier items; ask again when they change.
+                        if (discounted.checked && finalPrice.dataset.total && finalPrice.dataset.total !== draftTotal.toFixed(2)) finalPrice.value = '';
+                        finalPrice.dataset.total = draftTotal.toFixed(2);
+                        finalPrice.disabled = !discounted.checked;
+                        document.getElementById('co-final-price-box').hidden = !discounted.checked;
+                        finalPrice.setCustomValidity(Number(finalPrice.value) > draftTotal + 0.001 ? finalPrice.dataset.maxMessage : '');
+                        if (discounted.checked && finalPrice.value !== '') {
+                            draftTotal = Math.min(draftTotal, Math.max(0, Number(finalPrice.value)));
+                        }
+                    }
+                    var payable = Math.round((draftTotal + previousDue) * 100) / 100;
                     document.getElementById('co-draft-count').textContent = count;
                     document.getElementById('co-draft-total').textContent = money(draftTotal);
                     document.getElementById('co-previous-due').textContent = money(previousDue);
@@ -2494,6 +2520,8 @@
                         var payment = confirmForm.querySelector('[name="payment"]');
                         if (payment) {
                             payment.max = payable.toFixed(2);
+                            // A payment chosen as the full amount stays the full amount when the total changes.
+                            if (payment.dataset.full === '1') payment.value = payment.max;
                             payment.dispatchEvent(new Event('input'));
                         }
                         var hint = document.getElementById('co-payment-hint');
@@ -2549,6 +2577,7 @@
                         if (picked && !picked.form.reportValidity()) return;
                         var button = form.querySelector('[type="submit"]');
                         if (button) button.disabled = true;
+                        confirming = true;
                         (picked ? saveRow(picked.form) : Promise.resolve(true)).then(function(saved) {
                             if (!saved) throw ['آئٹم شامل نہیں ہو سکے۔'];
                             return cart ? cart.flush() : null;
@@ -2557,6 +2586,8 @@
                         }, function(messages) {
                             if (Array.isArray(messages)) showLiveMessage(messages[0], true);
                             if (button) button.disabled = false;
+                            confirming = false;
+                            renderDraftTotals();
                         });
                     });
                 })();
@@ -2572,9 +2603,45 @@
                                 : ''
                         );
                     };
-                    payment.addEventListener('input', check);
+                    payment.addEventListener('input', function(event) {
+                        // A typed amount stays as typed, unless it is the full amount.
+                        if (event.isTrusted) {
+                            payment.dataset.full =
+                                Number(payment.value) > 0 && Number(payment.value) === Number(payment.max) ? '1' : '';
+                            payment.dataset.typed = '1';
+                            payment.dataset.auto = '';
+                        }
+                        check();
+                    });
+                    var discounted = document.getElementById('co-discounted'),
+                        finalPrice = document.getElementById('co-final-price');
+                    // After a failed confirmation the page comes back with the amount the owner had entered.
+                    if (discounted.checked) payment.dataset.typed = '1';
+                    discounted.addEventListener('change', function() {
+                        if (!discounted.checked) {
+                            finalPrice.value = '';
+                            // Without the discount, a payment it filled in goes back to 0.
+                            if (payment.dataset.auto === '1') {
+                                payment.dataset.full = payment.dataset.auto = '';
+                                payment.value = '0';
+                            }
+                        }
+                        renderDraftTotals();
+                        if (discounted.checked) finalPrice.focus();
+                    });
+                    finalPrice.addEventListener('input', function() {
+                        // The payment follows the agreed price until the owner types another amount (or 0 for credit).
+                        // A walk-in always pays in full.
+                        if (!payment.dataset.typed || document.getElementById('co-customer-actions').hidden) {
+                            payment.dataset.full = '1';
+                            payment.dataset.auto = '1';
+                        }
+                        renderDraftTotals();
+                    });
                     document.getElementById('co-pay-full').addEventListener('click', function() {
                         payment.value = Number(payment.max || 0).toFixed(2);
+                        payment.dataset.full = '1';
+                        payment.dataset.auto = '';
                         check();
                     });
                 })();
@@ -2631,7 +2698,7 @@
                         var empty = rows.querySelector('.co-empty');
                         if (empty) empty.remove();
                         bindClothForm(article.querySelector('.co-cloth-form'));
-                        updateSummary(data.summary);
+                        // Empty the new-item row before the totals, or its item would be counted twice.
                         if (form.id === 'co-new-cloth-row') {
                             form.reset();
                             color.innerHTML = '<option value="">رنگ لاگو نہیں</option>';
@@ -2639,6 +2706,7 @@
                             length.value = '';
                             price.value = '';
                         }
+                        updateSummary(data.summary);
                         // After adding, the new-item row stays open for the next pick.
                         closeInlineEditors(form.id === 'co-new-cloth-row' ? form.id : null);
                         renderDraftTotals();

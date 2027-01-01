@@ -270,6 +270,18 @@
                 @endif
             </div>
 
+            {{-- Result of a return or cancellation made from this page's popup. --}}
+            @if (session('success'))
+                <div class="alert alert-success" role="status">{{ session('success') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="alert alert-danger" role="alert">
+                    @foreach ($errors->all() as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="as-card">
                 <form class="as-filters" method="GET" action="{{ route('admin.sales.all') }}">
                     <div><label for="as-q">تلاش</label><input id="as-q" name="q"

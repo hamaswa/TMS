@@ -178,4 +178,22 @@ class WomenSuitStockTest extends TestCase
 
         return [$owner->fresh(), $type, $brand, $threePiece];
     }
+
+    public function test_user_cannot_create_listing_with_invalid_price()
+    {
+        $user = User::factory()->create();
+
+        Sactum::actingAs($user);
+
+        $request = $this->postJson('api/v1/listings',[
+            'title' => 'Honda Civic',
+            'price' => -500
+        ]);
+
+        $request->assertStatus(422)
+                ->assertJsonValidationErrors(['price']);
+
+        $this->assertDatabaseCount('listings',0);
+
+    }
 }

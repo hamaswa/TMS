@@ -515,11 +515,11 @@
                             <h2 dir="auto">{{ collect([$item->cloth?->name, $item->cloth?->brand?->name, $item->cloth?->type?->name])->filter()->implode(' — ') }}</h2>
                             <p>{{ data_get($item->details, 'color') ?: 'رنگ لاگو نہیں' }} ·
                                 @if ($item->cloth?->countsWholeItems())
-                                    {{ (int) $item->quantity }} {{ $item->cloth->stockUnitLabel() }} · Rs. {{ number_format((float) $item->unit_price, 2) }} فی {{ $item->cloth->stockUnitLabel() }}
+                                    {{ (int) $item->quantity }} {{ $item->cloth->stockUnitLabel() }} · Rs. {{ number_format($item->chargedUnitPrice(), 2) }} فی {{ $item->cloth->stockUnitLabel() }}
                                 @elseif (data_get($item->details, 'sale_price_basis') === \App\Models\Cloth::SALE_PRICE_PER_SUIT)
-                                    {{ rtrim(rtrim(number_format((float) $item->quantity, 2), '0'), '.') }} سوٹ × {{ number_format((float) $item->length, 2) }} میٹر · Rs. {{ number_format((float) $item->unit_price, 2) }} فی سوٹ
+                                    {{ rtrim(rtrim(number_format((float) $item->quantity, 2), '0'), '.') }} سوٹ × {{ number_format((float) $item->length, 2) }} میٹر · Rs. {{ number_format($item->chargedUnitPrice(), 2) }} فی سوٹ
                                 @else
-                                    {{ number_format((float) $item->length, 2) }} میٹر · Rs. {{ number_format((float) $item->unit_price, 2) }} فی میٹر
+                                    {{ number_format((float) $item->length, 2) }} میٹر · Rs. {{ number_format($item->chargedUnitPrice(), 2) }} فی میٹر
                                 @endif
                             </p>
                         @else
