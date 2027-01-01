@@ -548,6 +548,62 @@ function CustomerPickerModal({
   );
 }
 
+/** One stock set in the picker: its name and price first, then each detail on its own labelled row. */
+function StockCard({ item, onSelect }: { item: InventoryListItem; onSelect: (item: InventoryListItem) => void }) {
+  const unit = item.stockUnit || 'meter';
+  const unitText = unit === 'piece' ? 'pcs' : unit === 'suit' ? 'suits' : 'm';
+  const priceUnit = unit === 'piece' ? 'per piece' : unit === 'suit' || item.salePriceBasis === 'per_suit' ? 'per suit' : 'per metre';
+  const amount = (value: string) => `${(Number(value) || 0).toLocaleString('en-PK')} ${unitText}`;
+  const colors = item.colors.filter((color) => color.color.trim());
+
+  return (
+    <Pressable accessibilityRole="button" onPress={() => onSelect(item)} style={styles.stockCard}>
+      <View style={styles.stockCardTop}>
+        <Text style={styles.stockCardName}>{item.setName || item.clothType || 'Item'}</Text>
+        <View style={styles.inventoryPriceWrap}>
+          <Text style={styles.stockCardPrice}>{money(Number(item.salePrice) || 0)}</Text>
+          <Text style={styles.inventoryMeta}>{priceUnit}</Text>
+        </View>
+      </View>
+      {item.clothType ? <StockDetail label="Type" value={item.clothType} /> : null}
+      {item.brand ? <StockDetail label="Brand" value={item.brand} /> : null}
+      {item.category ? <StockDetail label="Category" value={item.category} /> : null}
+      <StockDetail label="Available" value={amount(item.availableLength)} />
+      {item.setCode ? <StockDetail label="Set code" value={item.setCode} /> : null}
+      <View style={styles.stockDetail}>
+        <Text style={styles.stockDetailLabel}>{colors.length > 1 ? 'Colors' : 'Color'}</Text>
+        {colors.length ? (
+          <View style={styles.stockColors}>
+            {colors.map((color) => {
+              // Colours with their own stock show what is left; the others share the set's stock.
+              const soldOut = color.length !== null && !(Number(color.length) > 0);
+              return (
+                <View key={color.color} style={[styles.stockColor, soldOut && styles.stockColorSoldOut]}>
+                  <Text style={styles.stockColorText}>
+                    {color.color}{color.length === null ? '' : soldOut ? ' · sold out' : ` · ${amount(color.length)}`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          <Text style={styles.stockDetailValue}>Not recorded</Text>
+        )}
+      </View>
+      <Text style={styles.stockCardSelect}>Select</Text>
+    </Pressable>
+  );
+}
+
+function StockDetail({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.stockDetail}>
+      <Text style={styles.stockDetailLabel}>{label}</Text>
+      <Text style={styles.stockDetailValue}>{value}</Text>
+    </View>
+  );
+}
+
 function ManualInventoryModal({
   visible,
   inventory,
@@ -575,7 +631,7 @@ function ManualInventoryModal({
 
   const query = search.trim().toLocaleLowerCase();
   const filtered = inventory.filter((item) =>
-    !query || [item.setCode, item.setName, item.brand, item.clothType, item.category]
+    !query || [item.setCode, item.setName, item.brand, item.clothType, item.category, ...item.colors.map((color) => color.color)]
       .some((value) => String(value ?? '').toLocaleLowerCase().includes(query)),
   );
   const brands = filtered.reduce<{ id: number; name: string }[]>((options, item) => {
@@ -606,7 +662,7 @@ function ManualInventoryModal({
           autoCapitalize="none"
           value={search}
           onChangeText={onSearchChange}
-          placeholder="Search name, brand, cloth type or category"
+          placeholder="Search name, brand, type, color or category"
           placeholderTextColor="#8796a1"
           style={styles.manualSearch}
         />
@@ -643,28 +699,7 @@ function ManualInventoryModal({
             </>
           ) : null}
           {!loading && !error ? brandStock.map((item) => {
-            const availableLength = Number(item.availableLength) || 0;
-            const unit = item.stockUnit || 'meter';
-            const unitText = unit === 'piece' ? 'pcs' : unit === 'suit' ? 'suits' : 'm';
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={item.id}
-                onPress={() => onSelect(item)}
-                style={styles.inventoryItem}
-              >
-                <View style={styles.inventoryText}>
-                  <Text style={styles.inventoryName}>{unit === 'piece' ? (item.setName || 'Item') : item.clothType}</Text>
-                  <Text style={styles.inventoryMeta}>
-                    {[item.brand, item.category].filter(Boolean).join(' · ')}{item.brand || item.category ? ' · ' : ''}Set {item.setCode || 'without code'} · {item.colorTrackingMode === 'per_color' ? `${item.colors.length} tracked colors` : item.colorTrackingMode === 'display_only' ? `${item.colors.length} selectable colors · shared stock` : 'no colors'} · {availableLength.toLocaleString('en-PK')} {unitText} available
-                  </Text>
-                </View>
-                <View style={styles.inventoryPriceWrap}>
-                  <Text style={styles.inventoryPrice}>{money(Number(item.salePrice) || 0)}</Text>
-                  <Text style={styles.inventoryAdd}>Select</Text>
-                </View>
-              </Pressable>
-            );
+            return <StockCard key={item.id} item={item} onSelect={onSelect} />;
           }) : null}
         </ScrollView>
       </SafeAreaView>
@@ -762,6 +797,7 @@ function SaleLineCard({
       ) : null}
       {hasStockItem && line.setCode ? <Text style={styles.scanned}>Stock set: {line.setCode}</Text> : null}
       {hasStockItem && piece ? <LockedField label="Item" value={line.setName || 'Item'} /> : null}
+      {hasStockItem && !piece && line.setName ? <LockedField label="Set" value={line.setName} /> : null}
       {hasStockItem && line.brand ? <LockedField label="Brand" value={line.brand} /> : null}
       {hasStockItem && !piece ? <LockedField label="Cloth type / model" value={line.clothType} /> : null}
       {hasStockItem && line.requiresColor ? (
@@ -1010,6 +1046,17 @@ const styles = StyleSheet.create({
   inventoryName: { color: BLUE, fontWeight: '900', fontSize: 15 },
   inventoryMeta: { color: '#687986', fontSize: 12, lineHeight: 17 },
   inventoryPriceWrap: { alignItems: 'flex-end', gap: 4 },
-  inventoryPrice: { color: BLUE, fontWeight: '900', fontSize: 13 },
+  stockCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e0e7eb', borderRadius: 14, padding: 14, gap: 7 },
+  stockCardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: '#edf1f4' },
+  stockCardName: { flex: 1, textAlign: 'left', color: BLUE, fontWeight: '900', fontSize: 18 },
+  stockCardPrice: { color: BLUE, fontWeight: '900', fontSize: 16 },
+  stockCardSelect: { color: GREEN, fontWeight: '900', fontSize: 14, textAlign: 'right' },
+  stockDetail: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  stockDetailLabel: { width: 76, color: '#687986', fontSize: 13, lineHeight: 20 },
+  stockDetailValue: { flex: 1, textAlign: 'left', color: '#172b3a', fontWeight: '700', fontSize: 14, lineHeight: 20 },
+  stockColors: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  stockColor: { backgroundColor: '#eef4f8', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
+  stockColorSoldOut: { opacity: 0.5 },
+  stockColorText: { color: '#172b3a', fontWeight: '700', fontSize: 13 },
   inventoryAdd: { color: GREEN, fontWeight: '900', fontSize: 12 },
 });
